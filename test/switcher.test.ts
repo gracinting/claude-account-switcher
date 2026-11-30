@@ -183,3 +183,18 @@ test('fileLock: second take is busy, release frees it, stale lock is taken over'
   const release3 = await take();
   await release3();
 });
+
+test('signed-out current login is not saved over the profile (would blank it)', async () => {
+  const { keychain, store, deps } = await setup();
+  keychain.value = JSON.stringify({ claudeAiOauth: { accessToken: '', refreshToken: '', expiresAt: 0 }, mcpOAuth: MCP });
+  const r = await switchTo('u2', deps);
+  expect(r).toMatchObject({ ok: true, to: { label: 'Company' } });
+  expect((await store.getLogin('u1'))?.claudeAiOauth.refreshToken).toBe('R-old');
+});
+
+test('switching to a profile whose saved login is signed out is refused with zero writes', async () => {
+  const { keychain, config, store, deps } = await setup();
+  await store.saveLogin('u2', login('u2', '', ''));
+  expect(await switchTo('u2', deps)).toEqual({ ok: false, reason: 'target-signed-out' });
+  expect(keychain.writes.length + config.writes.length).toBe(0);
+});

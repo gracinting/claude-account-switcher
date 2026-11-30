@@ -1,4 +1,4 @@
-import { mergeLogin, parseKeychain, readOauthAccount, replaceOauthAccount } from '../src/claudeState';
+import { loginState, mergeLogin, parseKeychain, readOauthAccount, replaceOauthAccount, savedLoginUsable } from '../src/claudeState';
 
 const cur = {
   claudeAiOauth: { accessToken: 'A', refreshToken: 'R', expiresAt: 1 },
@@ -38,4 +38,17 @@ test('parseKeychain rejects garbage', () => expect(() => parseKeychain('nope')).
 test('parseKeychain rejects non-object JSON', () => expect(() => parseKeychain('42')).toThrow('keychain-unreadable'));
 test('parseKeychain error never echoes content', () => {
   try { parseKeychain('{"accessToken":"SECRET"'); } catch (e) { expect(String(e)).not.toContain('SECRET'); }
+});
+
+describe('loginState', () => {
+  test('live tokens → ok', () => expect(loginState({ claudeAiOauth: { accessToken: 'A', refreshToken: 'R', expiresAt: 1 } })).toBe('ok'));
+  test('tokens blanked by Claude after invalid_grant → signed-out', () =>
+    expect(loginState({ claudeAiOauth: { accessToken: '', refreshToken: '', expiresAt: 0, accountUuid: 'u1' } })).toBe('signed-out'));
+  test('only refresh token blank → signed-out', () =>
+    expect(loginState({ claudeAiOauth: { accessToken: 'A', refreshToken: '', expiresAt: 1 } })).toBe('signed-out'));
+  test('no claudeAiOauth → missing', () => expect(loginState({ mcpOAuth: {} })).toBe('missing'));
+  test('savedLoginUsable mirrors ok', () => {
+    expect(savedLoginUsable({ accessToken: 'A', refreshToken: 'R', expiresAt: 1 })).toBe(true);
+    expect(savedLoginUsable({ accessToken: '', refreshToken: '', expiresAt: 0 })).toBe(false);
+  });
 });

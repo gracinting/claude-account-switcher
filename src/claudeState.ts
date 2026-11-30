@@ -42,3 +42,15 @@ export function replaceOauthAccount(claudeJsonText: string, acct: OauthAccount):
   const out = JSON.stringify(obj, null, 2);
   return claudeJsonText.endsWith('\n') ? out + '\n' : out;
 }
+
+/** A login Claude Code has cleared (it blanks the tokens after an `invalid_grant`) can't be used again. */
+export function savedLoginUsable(o: ClaudeAiOauth | undefined): boolean {
+  return !!o && typeof o.accessToken === 'string' && !!o.accessToken && typeof o.refreshToken === 'string' && !!o.refreshToken;
+}
+
+export type LoginState = 'ok' | 'signed-out' | 'missing';
+
+export function loginState(kc: KeychainBlob): LoginState {
+  if (!kc.claudeAiOauth) return 'missing';
+  return savedLoginUsable(kc.claudeAiOauth) ? 'ok' : 'signed-out';
+}

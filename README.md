@@ -28,10 +28,12 @@ To build it yourself instead: `npm install && npm run package` produces the `.vs
 ## First-time setup
 
 1. Reload VS Code. It offers to **save the login you're on now**. Name it, e.g. `Company`.
-2. In the Claude panel run `/logout`, then `/login` with your other account.
+2. In the Claude panel run `/login` and sign in with your other account. **Don't run `/logout` first** (see below).
 3. Run **Claude Accounts: Save Current Login…** and name it, e.g. `Personal`.
 
 From then on, click the status bar item to switch. The window reloads, and your conversation continues.
+
+> **Never use `/logout` on an account you want to keep.** It cancels that login on Anthropic's side, so the copy this extension saved stops working. Switch with the status bar instead. If it happens anyway, the status bar shows `⚠ Personal: signed out — run /login`: run `/login` with that account, then **Save Current Login** again.
 
 ## Tie projects to accounts
 

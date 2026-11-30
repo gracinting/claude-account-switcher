@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { parseKeychain, readOauthAccount } from './claudeState';
+import { loginState, parseKeychain, readOauthAccount, savedLoginUsable } from './claudeState';
 import { mismatchText, severity, statusText, tooltipMarkdown } from './format';
 import { claudeJsonFile, securityKeychain } from './io';
 import { ProfileStore } from './profiles';
@@ -27,6 +27,8 @@ const FAILURE_TEXT: Record<Exclude<SwitchFailure, 'current-not-saved' | 'already
   'verify-failed': "Couldn't switch: the new login didn't stick. Restored your previous login.",
   'restore-failed':
     "Couldn't switch, and putting your previous login back couldn't be confirmed. Run “Claude Accounts: Restore Last Backup”, or /login in Claude.",
+  'target-signed-out':
+    "That account's saved login was signed out (usually by /logout, which cancels it on Anthropic's side). Switch to it by running /login with that account, then “Save Current Login”.",
   'login-mismatch':
     "Didn't switch: the login in the Keychain belongs to a different account than Claude's config says. Run /login in Claude for the account you want, then Save Current Login.",
 };
@@ -51,6 +53,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   let switching = false;
   let offeredSave = false;
   let loginMismatch = false;
+  let signedOut = false;
   const promptedMismatch = new Set<string>();
 
   // ---------- state ----------
@@ -100,6 +103,11 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
       item.text = "$(error) Claude login doesn't match account";
       item.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
       item.tooltip = "The Keychain login belongs to a different account than Claude's config. Run /login in Claude, then Save Current Login.";
+    } else if (current.kind === 'account' && signedOut) {
+      const name = current.profile?.label ?? current.acct.emailAddress;
+      item.text = `$(warning) ${name}: signed out — run /login`;
+      item.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
+      item.tooltip = `Claude cleared the login for ${current.acct.emailAddress} (Anthropic rejected it). In the Claude panel run /login with that account, then “Claude Accounts: Save Current Login”.`;
     } else if (current.kind === 'logged-out') {
       item.text = '$(account) Claude: logged out';
       item.tooltip = 'Claude Code is not logged in. Click to switch to a saved account.';
@@ -169,6 +177,11 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
   async function refresh(opts: { usage?: boolean; mismatch?: 'full' | 'ask-only' } = {}): Promise<void> {
     const prevUuid = current.kind === 'account' ? current.acct.accountUuid : undefined;
     current = await readCurrent();
+    try {
+      signedOut = loginState(parseKeychain(await keychain.read())) === 'signed-out';
+    } catch {
+      signedOut = false;
+    }
     const uuid = current.kind === 'account' ? current.acct.accountUuid : undefined;
     const changed = uuid !== prevUuid;
     if (changed) {
@@ -233,8 +246,8 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     } catch {
       token = undefined;
     }
-    if (cur.kind !== 'account' || !token) {
-      vscode.window.showErrorMessage('Claude Code is not logged in. Log in first (run /login in Claude), then save.');
+    if (cur.kind !== 'account' || !savedLoginUsable(token)) {
+      vscode.window.showErrorMessage('Claude Code is not logged in (or its login was signed out). Run /login in Claude first, then save.');
       return false;
     }
     const existing = cur.profile?.label;
@@ -252,7 +265,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
     if (!label) return false;
     await store.upsert(
       { label: label.trim(), accountUuid: cur.acct.accountUuid, email: cur.acct.emailAddress, orgName: cur.acct.organizationName },
-      { claudeAiOauth: token, oauthAccount: cur.acct },
+      { claudeAiOauth: token!, oauthAccount: cur.acct },
     );
     log.appendLine(`saved ${label.trim()} (${cur.acct.accountUuid})`);
     vscode.window.showInformationMessage(`Saved ${label.trim()}.`);
@@ -348,8 +361,9 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<void> {
         modal: true,
         detail:
           '1. Make sure the account you are on now is saved (Claude Accounts: Save Current Login).\n' +
-          '2. In the Claude panel, run /logout, then /login and sign in with the other account.\n' +
-          '3. Run “Claude Accounts: Save Current Login…” and give it a name.',
+          '2. In the Claude panel, run /login (NOT /logout) and sign in with the other account.\n' +
+          '3. Run “Claude Accounts: Save Current Login…” and give it a name.\n\n' +
+          "Don't use /logout on an account you want to keep: it cancels that login on Anthropic's side, so the saved copy stops working.",
       },
     );
   }

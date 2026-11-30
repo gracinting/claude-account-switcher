@@ -1,5 +1,5 @@
 import { promises as fs } from 'node:fs';
-import { mergeLogin, parseKeychain, readOauthAccount, replaceOauthAccount } from './claudeState';
+import { mergeLogin, parseKeychain, readOauthAccount, replaceOauthAccount, savedLoginUsable } from './claudeState';
 import type { ConfigIO, KeychainIO } from './io';
 import type { ProfileStore } from './profiles';
 import type { OauthAccount, Profile } from './types';
@@ -13,6 +13,7 @@ export type SwitchFailure =
   | 'verify-failed'
   | 'restore-failed'
   | 'login-mismatch'
+  | 'target-signed-out'
   | 'already-active';
 
 export type SwitchResult = { ok: true; from?: Profile; to: Profile } | { ok: false; reason: SwitchFailure };
@@ -78,6 +79,7 @@ export async function switchTo(targetUuid: string, d: SwitchDeps): Promise<Switc
     const target = d.store.byUuid(targetUuid);
     const targetLogin = target && (await d.store.getLogin(targetUuid));
     if (!target || !targetLogin) return fail('unknown-target');
+    if (!savedLoginUsable(targetLogin.claudeAiOauth)) return fail('target-signed-out');
 
     let configText: string;
     let rawKeychain: string;
@@ -102,13 +104,15 @@ export async function switchTo(targetUuid: string, d: SwitchDeps): Promise<Switc
       if (current.accountUuid === targetUuid) return fail('already-active');
       from = d.store.byUuid(current.accountUuid);
       if (!from) return fail('current-not-saved');
-      if (kc.claudeAiOauth && d.tokenOwner) {
+      // A login Claude has already cleared would blank the saved copy: keep the saved one instead.
+      const live = savedLoginUsable(kc.claudeAiOauth);
+      if (live && kc.claudeAiOauth && d.tokenOwner) {
         // If the Keychain token isn't this account's (e.g. an old Claude process wrote back after a switch),
         // saving it would file one account's login under the other's name. Refuse instead.
         const owner = await d.tokenOwner(kc.claudeAiOauth.accessToken).catch(() => undefined);
         if (owner && owner !== current.accountUuid) return fail('login-mismatch');
       }
-      if (kc.claudeAiOauth) {
+      if (live && kc.claudeAiOauth) {
         await d.store.saveLogin(current.accountUuid, { claudeAiOauth: kc.claudeAiOauth, oauthAccount: current });
       }
     }

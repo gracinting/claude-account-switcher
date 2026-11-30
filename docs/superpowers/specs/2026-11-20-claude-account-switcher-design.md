@@ -89,8 +89,11 @@ It has no runtime npm dependencies: it uses Node built-ins and the macOS `/usr/b
   new profile, or updates the existing profile with the same `accountUuid`.
 - **Claude Accounts: Switch…** A quick-pick of the profiles, showing each one's email, org and last
   known usage. This is also what clicking the status bar does.
-- **Claude Accounts: Add Another Account** Shows a guided message: "Run Claude's /logout, then
-  /login with the other account, then run Save Current Login." It does not script the login itself.
+- **Claude Accounts: Add Another Account** Shows a guided message: "Run Claude's /login with the
+  other account (not /logout), then run Save Current Login." It does not script the login itself.
+  *Revised after real-account testing (v0.1.1): `/logout` cancels the login on Anthropic's side, so a
+  previously saved copy dies, and Claude then blanks the tokens after an `invalid_grant`. The
+  extension now detects a blanked login, shows it as signed out, and refuses to switch to or save one.*
 - **Claude Accounts: Remove Profile**
 - **Claude Accounts: Refresh Usage**
 
