@@ -1,0 +1,132 @@
+{
+  "name": "claude-account-switcher",
+  "displayName": "Claude Account Switcher",
+  "description": "Switch Claude Code between saved accounts, flag wrong-account projects, and show plan usage in the status bar.",
+  "version": "0.1.0",
+  "publisher": "gracinting",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gracinting/claude-account-switcher.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "os": [
+    "darwin"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "claudeAccounts.switch",
+        "title": "Claude Accounts: Switch\u2026"
+      },
+      {
+        "command": "claudeAccounts.saveCurrent",
+        "title": "Claude Accounts: Save Current Login\u2026"
+      },
+      {
+        "command": "claudeAccounts.addAnother",
+        "title": "Claude Accounts: Add Another Account"
+      },
+      {
+        "command": "claudeAccounts.removeProfile",
+        "title": "Claude Accounts: Remove Profile"
+      },
+      {
+        "command": "claudeAccounts.restoreBackup",
+        "title": "Claude Accounts: Restore Last Backup"
+      },
+      {
+        "command": "claudeAccounts.refreshUsage",
+        "title": "Claude Accounts: Refresh Usage"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Accounts",
+      "properties": {
+        "claudeAccounts.folderRules": {
+          "type": "array",
+          "default": [],
+          "markdownDescription": "Map project folders to accounts. First match wins. Example: `[{\"path\": \"~/Work/**\", \"account\": \"Company\"}]`",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "account"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Folder glob. `~` = home, `**` = any depth, `*` = one segment."
+              },
+              "account": {
+                "type": "string",
+                "description": "Profile label, e.g. Company."
+              }
+            }
+          }
+        },
+        "claudeAccounts.defaultAccount": {
+          "type": "string",
+          "default": "",
+          "description": "Account for projects that match no rule (e.g. Personal). Empty = no expectation."
+        },
+        "claudeAccounts.onMismatch": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "switch",
+            "warn"
+          ],
+          "default": "ask",
+          "enumDescriptions": [
+            "Ask before switching",
+            "Switch automatically",
+            "Only flag it in the status bar"
+          ],
+          "description": "What to do when a project opens on the wrong account."
+        },
+        "claudeAccounts.account": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "Per-project override: which account this project uses. Beats folder rules."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "author": "gracinting",
+  "homepage": "https://github.com/gracinting/claude-account-switcher#readme",
+  "bugs": {
+    "url": "https://github.com/gracinting/claude-account-switcher/issues"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "anthropic",
+    "accounts",
+    "usage"
+  ]
+}

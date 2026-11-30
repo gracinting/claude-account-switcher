@@ -1,0 +1,9 @@
+src/**
+test/**
+docs/**
+.superpowers/**
+node_modules/**
+tsconfig.json
+esbuild.mjs
+vitest.config.ts
+*.vsix
